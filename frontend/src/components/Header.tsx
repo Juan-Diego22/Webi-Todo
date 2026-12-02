@@ -1,21 +1,29 @@
+import { observer } from 'mobx-react-lite'
+import { useStores } from '../stores/useStores'
 import { Logo } from './Logo'
+import { UserAvatar } from './UserAvatar'
 
-export function Header() {
+export const Header = observer(function Header() {
+  const { sessionStore } = useStores()
+  const user = sessionStore.user
+
   return (
     <header className="border-b border-navy-700 bg-navy-950">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         <Logo />
 
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex size-8 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-brand-400 ring-1 ring-navy-700"
-              aria-hidden="true"
-            >
-              U
-            </span>
-            <span className="hidden text-sm text-white sm:inline">Usuario</span>
-          </div>
+          {user && (
+            <div className="flex items-center gap-2.5">
+              {user.avatarUrl && <UserAvatar key={user.avatarUrl} url={user.avatarUrl} />}
+              <div className="flex min-w-0 max-w-40 flex-col leading-tight sm:max-w-xs">
+                <span className="truncate text-sm text-white">{user.displayName}</span>
+                {user.email && user.email !== user.displayName && (
+                  <span className="truncate text-xs text-navy-500">{user.email}</span>
+                )}
+              </div>
+            </div>
+          )}
           <button
             type="button"
             className="rounded-lg border border-navy-700 px-3 py-1.5 text-sm text-navy-500 transition-colors hover:border-brand-400 hover:text-brand-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400"
@@ -26,4 +34,4 @@ export function Header() {
       </div>
     </header>
   )
-}
+})

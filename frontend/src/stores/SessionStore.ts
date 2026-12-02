@@ -1,9 +1,17 @@
 import { makeAutoObservable, runInAction } from 'mobx'
 import { authConfig } from '../auth/authConfig'
 import { refreshTokens, type Tokens } from '../auth/authService'
-import { getTokenExpiry } from '../auth/jwt'
+import { decodeClaims, getTokenExpiry } from '../auth/jwt'
 
 const STORAGE_KEY = 'webi-todo.session'
+
+export interface UserInfo {
+  // Nombre a mostrar: el claim `name` o, si no existe, el email.
+  displayName: string
+  email: string | null
+  // Claim `picture`; null si el token no lo trae.
+  avatarUrl: string | null
+}
 
 // Sesión del usuario: tokens en memoria (observables) y persistidos en localStorage.
 // Renueva los tokens con el refresh token un margen antes de que venzan.
@@ -25,6 +33,17 @@ export class SessionStore {
 
   get isAuthenticated(): boolean {
     return this.tokens !== null && !this.restoring
+  }
+
+  // Datos del usuario, derivados de los claims del ID token.
+  get user(): UserInfo | null {
+    if (!this.tokens) return null
+    const claims = decodeClaims(this.tokens.idToken)
+    if (!claims) return null
+    const email = claims.email || null
+    const displayName = claims.name || email
+    if (!displayName) return null
+    return { displayName, email, avatarUrl: claims.picture || null }
   }
 
   // Arranca el ciclo de renovación de la sesión cargada desde localStorage.
