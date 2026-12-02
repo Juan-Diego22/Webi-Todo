@@ -13,4 +13,6 @@ export const authConfig = {
   clientId: required('VITE_COGNITO_CLIENT_ID'),
   redirectUri: required('VITE_COGNITO_REDIRECT_URI'),
   scopes: required('VITE_COGNITO_SCOPES'),
+  // Cuánto antes del vencimiento del token se renueva la sesión.
+  refreshMarginMs: Number(required('VITE_TOKEN_REFRESH_MARGIN_SECONDS')) * 1000,
 }

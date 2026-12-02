@@ -29,6 +29,28 @@ export async function startLogin(): Promise<void> {
   window.location.assign(`https://${authConfig.domain}/oauth2/authorize?${params}`)
 }
 
+// Intercambia el refresh token por un ID token y un access token nuevos.
+// Cognito no devuelve un refresh token nuevo: el llamador conserva el que ya tiene.
+export async function refreshTokens(
+  refreshToken: string,
+): Promise<Pick<Tokens, 'idToken' | 'accessToken'>> {
+  const response = await fetch(`https://${authConfig.domain}/oauth2/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      client_id: authConfig.clientId,
+      refresh_token: refreshToken,
+    }),
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(`No se pudo renovar la sesión (${body.error ?? response.status}).`)
+  }
+  const data = await response.json()
+  return { idToken: data.id_token, accessToken: data.access_token }
+}
+
 // Valida el callback e intercambia el authorization code por los tokens.
 export async function completeLogin(search: string): Promise<Tokens> {
   const params = new URLSearchParams(search)
