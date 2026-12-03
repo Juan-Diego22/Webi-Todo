@@ -24,11 +24,63 @@
   --color-ink: #0f172a;
   --color-ink-muted: #5a667a;
 
+  /* Fondo del body del tablero: un poco más claro que el header (navy-950).
+     Las columnas usan el color del header y las tarjetas el del body. */
+  --color-board: #131c33;
+
+  /* Color diferencial por estado del tablero (tonos vivos, pensados para fondo oscuro) */
+  --color-todo: #6f9cff;
+  --color-progress: #f6b445;
+  --color-done: #3fdc9a;
+
   --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --font-brand: 'Montserrat', system-ui, sans-serif;
 
   --radius-card: 0.75rem;
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 4px 12px rgb(15 23 42 / 0.05);
+}
+
+/* Ángulo animable para el borde giratorio de las tarjetas */
+@property --border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes border-spin {
+  to {
+    --border-angle: 360deg;
+  }
+}
+
+/* Borde animado: un destello del color del estado (--accent) recorre el contorno de la tarjeta */
+@layer components {
+  .task-card {
+    border-radius: var(--radius-card);
+    padding: 1.5px;
+    background: conic-gradient(
+      from var(--border-angle),
+      color-mix(in srgb, var(--accent) 30%, transparent) 0%,
+      var(--accent) 18%,
+      color-mix(in srgb, var(--accent) 30%, transparent) 38%,
+      color-mix(in srgb, var(--accent) 30%, transparent) 100%
+    );
+    animation: border-spin 5s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .task-card {
+      animation: none;
+    }
+  }
+}
+
+/* Barra de scroll del color del estado (--accent), delgada y sobre fondo transparente */
+@layer components {
+  .accent-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--accent) 70%, transparent) transparent;
+  }
 }
 
 @layer base {
