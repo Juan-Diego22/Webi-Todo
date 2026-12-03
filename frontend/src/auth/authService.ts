@@ -29,6 +29,25 @@ export async function startLogin(): Promise<void> {
   window.location.assign(`https://${authConfig.domain}/oauth2/authorize?${params}`)
 }
 
+// Pregunta a Cognito (endpoint userInfo) si el access token sigue siendo válido.
+// true = Cognito lo acepta; false = lo rechaza (vencido, inválido o revocado).
+// Si no se puede contactar a Cognito (red), lanza el error.
+export async function verifyAccessToken(accessToken: string): Promise<boolean> {
+  const response = await fetch(`https://${authConfig.domain}/oauth2/userInfo`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
+  return response.ok
+}
+
+// URL del endpoint de logout de Cognito: cierra su sesión y vuelve a la logout URL registrada.
+export function buildLogoutUrl(): string {
+  const params = new URLSearchParams({
+    client_id: authConfig.clientId,
+    logout_uri: authConfig.logoutUri,
+  })
+  return `https://${authConfig.domain}/logout?${params}`
+}
+
 // Intercambia el refresh token por un ID token y un access token nuevos.
 // Cognito no devuelve un refresh token nuevo: el llamador conserva el que ya tiene.
 export async function refreshTokens(

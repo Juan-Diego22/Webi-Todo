@@ -26,6 +26,7 @@ export const Header = observer(function Header() {
           )}
           <button
             type="button"
+            onClick={() => sessionStore.signOut()}
             className="rounded-lg border border-navy-700 px-3 py-1.5 text-sm text-navy-500 transition-colors hover:border-brand-400 hover:text-brand-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400"
           >
             Cerrar sesión
