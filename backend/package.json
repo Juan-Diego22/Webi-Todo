@@ -4,7 +4,16 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:stop": "docker compose stop",
+    "db:start": "docker compose start",
+    "db:restart": "docker compose restart",
+    "db:status": "docker compose ps",
+    "db:logs": "docker compose logs -f mongo",
+    "db:shell": "docker compose exec mongo mongosh -u webi -p webi-secret --authenticationDatabase admin webi-todo",
+    "db:reset": "docker compose down -v"
   },
   "type": "module",
   "dependencies": {

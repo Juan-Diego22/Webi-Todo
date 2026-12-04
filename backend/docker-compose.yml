@@ -1,0 +1,28 @@
+# Servicio de MongoDB para el microservicio.
+# Se gestiona con los scripts `db:*` del package.json (ver `npm run`).
+# Los valores se leen de `.env` (copia `.env.example`); si no existe, se usan los de por defecto.
+
+name: webi-todo
+
+services:
+  mongo:
+    image: mongo:8
+    container_name: webi-todo-mongo
+    restart: unless-stopped
+    ports:
+      - '${MONGO_PORT:-27017}:27017'
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-webi}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-webi-secret}
+      MONGO_INITDB_DATABASE: ${MONGO_DB:-webi-todo}
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  mongo-data:
