@@ -1,16 +1,41 @@
 import express from 'express'
+import { config } from './config.js'
+import { connectDb, disconnectDb, pingDb } from './db.js'
+import { TaskModel } from './models/Task.js'
 
 const app = express()
-const port = Number(process.env.PORT) || 3000
 
 const api = express.Router()
 
-api.get('/health', (_req, res) => {
-  res.json({ status: 'ok' })
+api.get('/health', async (_req, res) => {
+  const databaseUp = await pingDb()
+  res
+    .status(databaseUp ? 200 : 503)
+    .json({ status: databaseUp ? 'ok' : 'degraded', database: databaseUp ? 'up' : 'down' })
 })
 
 app.use('/api', api)
 
-app.listen(port, () => {
-  console.log(`Backend escuchando en http://localhost:${port}`)
+async function main() {
+  // Conectar primero y escuchar después: si MongoDB no responde, el proceso termina con error.
+  await connectDb()
+  // Crea la colección y el índice si no existen (idempotente).
+  await TaskModel.init()
+
+  const server = app.listen(config.port, () => {
+    console.log(`Backend escuchando en http://localhost:${config.port}`)
+  })
+
+  const shutdown = () => {
+    server.close(() => {
+      void disconnectDb().finally(() => process.exit(0))
+    })
+  }
+  process.on('SIGINT', shutdown)
+  process.on('SIGTERM', shutdown)
+}
+
+main().catch((error: unknown) => {
+  console.error('No se pudo iniciar el backend:', error instanceof Error ? error.message : error)
+  process.exit(1)
 })
