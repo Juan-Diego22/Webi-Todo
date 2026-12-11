@@ -1,4 +1,5 @@
 import express from 'express'
+import { requireAuth, warmUpAuth } from './auth.js'
 import { config } from './config.js'
 import { connectDb, disconnectDb, pingDb } from './db.js'
 import { TaskModel } from './models/Task.js'
@@ -14,6 +15,12 @@ api.get('/health', async (_req, res) => {
     .json({ status: databaseUp ? 'ok' : 'degraded', database: databaseUp ? 'up' : 'down' })
 })
 
+// TEMPORAL: sirve solo para probar la validación del access token; eliminar cuando los
+// endpoints del CRUD estén protegidos con requireAuth.
+api.get('/auth-check', requireAuth, (_req, res) => {
+  res.json({ authenticated: true })
+})
+
 app.use('/api', api)
 
 async function main() {
@@ -21,6 +28,7 @@ async function main() {
   await connectDb()
   // Crea la colección y el índice si no existen (idempotente).
   await TaskModel.init()
+  await warmUpAuth()
 
   const server = app.listen(config.port, () => {
     console.log(`Backend escuchando en http://localhost:${config.port}`)

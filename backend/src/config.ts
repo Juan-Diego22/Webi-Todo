@@ -11,4 +11,7 @@ function required(name: string): string {
 export const config = {
   port: Number(process.env.PORT) || 3000,
   mongodbUri: required('MONGODB_URI'),
+  // Identificadores públicos de Cognito (no son secretos). La región va dentro del ID del User Pool.
+  cognitoUserPoolId: required('COGNITO_USER_POOL_ID'),
+  cognitoClientId: required('COGNITO_CLIENT_ID'),
 }
