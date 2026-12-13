@@ -1,3 +1,4 @@
+import { Draggable } from '@hello-pangea/dnd'
 import type { Task } from '../stores/BoardStore'
 import { STATUS_STYLES } from './BoardColumn'
 
@@ -17,12 +18,22 @@ function initials(name: string): string {
     .join('')
 }
 
-export function TaskCard({ task, onEdit }: { task: Task; onEdit: (task: Task) => void }) {
+export function TaskCard({ task, index, onEdit }: { task: Task; index: number; onEdit: (task: Task) => void }) {
   const styles = STATUS_STYLES[task.status]
 
   return (
+    <Draggable draggableId={task.id} index={index}>
+      {(provided, snapshot) => (
     // El contenedor dibuja el borde animado (ver .task-card en index.css); el interior lleva el contenido.
-    <article className={`task-card group ${styles.border}`}>
+    // Mientras se arrastra, la tarjeta se levanta (escala, giro leve y sombra) como feedback visual.
+    <article
+      ref={provided.innerRef}
+      {...provided.draggableProps}
+      {...provided.dragHandleProps}
+      className={`task-card group ${styles.border} ${
+        snapshot.isDragging ? 'rotate-2 scale-[1.03] shadow-2xl shadow-black/50' : ''
+      }`}
+    >
       <div className="relative rounded-[calc(var(--radius-card)-1.5px)] bg-board p-3.5">
         {/* Visible al pasar el puntero o al enfocarlo con el teclado; siempre visible en pantallas táctiles. */}
         <button
@@ -58,5 +69,7 @@ export function TaskCard({ task, onEdit }: { task: Task; onEdit: (task: Task) =>
         </footer>
       </div>
     </article>
+      )}
+    </Draggable>
   )
 }

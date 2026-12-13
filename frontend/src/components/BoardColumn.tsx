@@ -1,3 +1,4 @@
+import { Droppable } from '@hello-pangea/dnd'
 import { observer } from 'mobx-react-lite'
 import { useCallback, useState } from 'react'
 import type { BoardColumn as BoardColumnModel, Task, TaskInput, TaskStatus } from '../stores/BoardStore'
@@ -78,14 +79,25 @@ export const BoardColumn = observer(function BoardColumn({ column }: { column: B
       </header>
 
       {/* Scroll propio de la columna */}
-      <div className="accent-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
-        {!boardStore.loaded && tasks.length === 0 && !boardStore.loadError && (
-          <p className="px-1 py-2 text-sm text-navy-500">Cargando…</p>
+      <Droppable droppableId={column.status}>
+        {(provided, snapshot) => (
+          <div
+            ref={provided.innerRef}
+            {...provided.droppableProps}
+            className={`accent-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-b-card px-3 pb-3 transition-colors ${
+              snapshot.isDraggingOver ? 'bg-(--accent)/10' : ''
+            }`}
+          >
+            {!boardStore.loaded && tasks.length === 0 && !boardStore.loadError && (
+              <p className="px-1 py-2 text-sm text-navy-500">Cargando…</p>
+            )}
+            {tasks.map((task, index) => (
+              <TaskCard key={task.id} task={task} index={index} onEdit={setEditing} />
+            ))}
+            {provided.placeholder}
+          </div>
         )}
-        {tasks.map((task) => (
-          <TaskCard key={task.id} task={task} onEdit={setEditing} />
-        ))}
-      </div>
+      </Droppable>
 
       {creating && (
         <TaskFormModal column={column} onSubmit={handleCreate} onClose={() => setCreating(false)} />

@@ -1,5 +1,5 @@
 import { makeAutoObservable, runInAction } from 'mobx'
-import { createTask, deleteTask, fetchTasks, updateTask } from '../api/tasks'
+import { createTask, deleteTask, fetchTasks, moveTask, updateTask } from '../api/tasks'
 import type { SessionStore } from './SessionStore'
 
 export type TaskStatus = 'todo' | 'in-progress' | 'done'
@@ -97,6 +97,31 @@ export class BoardStore {
   async deleteTask(id: string): Promise<void> {
     await deleteTask(this.session, id)
     await this.loadTasks()
+  }
+
+  // Mueve la tarea a la posición `index` de la columna `status`. El tablero se actualiza de
+  // inmediato (para que la tarjeta no "salte" al soltarla) y luego se persiste; si falla,
+  // se recarga desde el backend para volver al estado real y el error se propaga.
+  async moveTask(id: string, status: TaskStatus, index: number): Promise<void> {
+    const source = (Object.keys(this.columns) as TaskStatus[]).find((s) =>
+      this.columns[s].some((t) => t.id === id),
+    )
+    if (!source) return
+    const task = this.columns[source].find((t) => t.id === id)!
+
+    runInAction(() => {
+      this.columns[source] = this.columns[source].filter((t) => t.id !== id)
+      const target = [...this.columns[status]]
+      target.splice(Math.min(Math.max(index, 0), target.length), 0, { ...task, status })
+      this.columns[status] = target
+    })
+
+    try {
+      await moveTask(this.session, id, status, index)
+    } catch (error) {
+      await this.loadTasks()
+      throw error
+    }
   }
 
   // Edita la tarea con ese `id` (el `_id` de Mongo) y recarga el tablero: si cambió de estado,

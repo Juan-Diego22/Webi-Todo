@@ -1,8 +1,10 @@
+import { DragDropContext, type DropResult } from '@hello-pangea/dnd'
 import { observer } from 'mobx-react-lite'
-import { useEffect } from 'react'
-import { BOARD_COLUMNS } from '../stores/BoardStore'
+import { useCallback, useEffect, useState } from 'react'
+import { BOARD_COLUMNS, type TaskStatus } from '../stores/BoardStore'
 import { useStores } from '../stores/useStores'
 import { BoardColumn } from './BoardColumn'
+import { Toast } from './Toast'
 
 export const Board = observer(function Board() {
   const { boardStore } = useStores()
@@ -11,6 +13,19 @@ export const Board = observer(function Board() {
   useEffect(() => {
     void boardStore.loadTasks()
   }, [boardStore])
+
+  const [moveError, setMoveError] = useState<string | null>(null)
+  const clearMoveError = useCallback(() => setMoveError(null), [])
+
+  // Al soltar, la posición destino (columna + índice) se envía al backend. Soltar fuera de una
+  // columna o en el mismo lugar no hace nada.
+  function handleDragEnd({ draggableId, source, destination }: DropResult) {
+    if (!destination) return
+    if (destination.droppableId === source.droppableId && destination.index === source.index) return
+    boardStore
+      .moveTask(draggableId, destination.droppableId as TaskStatus, destination.index)
+      .catch(() => setMoveError('No se pudo mover la tarea.'))
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -30,11 +45,14 @@ export const Board = observer(function Board() {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[repeat(3,minmax(0,1fr))] gap-4 md:grid-cols-3 md:grid-rows-1">
-        {BOARD_COLUMNS.map((column) => (
-          <BoardColumn key={column.status} column={column} />
-        ))}
-      </div>
+      <DragDropContext onDragEnd={handleDragEnd}>
+        <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[repeat(3,minmax(0,1fr))] gap-4 md:grid-cols-3 md:grid-rows-1">
+          {BOARD_COLUMNS.map((column) => (
+            <BoardColumn key={column.status} column={column} />
+          ))}
+        </div>
+      </DragDropContext>
+      {moveError && <Toast message={moveError} onDone={clearMoveError} />}
     </div>
   )
 })

@@ -47,6 +47,44 @@ export async function updateTaskById(id: string, fields: EditableFields) {
   return task.save()
 }
 
+// Ids de las tareas de una columna en su orden actual (desempate por `_id` para que sea estable).
+async function columnIds(status: TaskStatus, excludeId?: string): Promise<string[]> {
+  const tasks = await TaskModel.find(excludeId ? { status, _id: { $ne: excludeId } } : { status })
+    .sort({ order: 1, _id: 1 })
+    .select('_id')
+    .lean()
+  return tasks.map((t) => String(t._id))
+}
+
+// Mueve la tarea a `index` dentro de la columna `status` (0 = al inicio; un índice mayor que el
+// tamaño de la columna equivale a "al final"). Reinserta la tarjeta y recalcula `order` como 0..n-1
+// en la columna destino; si cambió de columna, también recompacta la de origen.
+// Devuelve false si el id no es válido o no existe.
+export async function moveTaskById(id: string, status: TaskStatus, index: number): Promise<boolean> {
+  const task = OBJECT_ID.test(id) ? await TaskModel.findById(id).select('status') : null
+  if (!task) return false
+
+  const sourceStatus = task.status
+  const destination = await columnIds(status, id)
+  destination.splice(Math.min(Math.max(index, 0), destination.length), 0, id)
+
+  const ops = destination.map((taskId, order) => ({
+    updateOne: {
+      filter: { _id: taskId },
+      update: { $set: taskId === id ? { status, order } : { order } },
+    },
+  }))
+  if (sourceStatus !== status) {
+    const source = await columnIds(sourceStatus, id)
+    source.forEach((taskId, order) => {
+      ops.push({ updateOne: { filter: { _id: taskId }, update: { $set: { order } } } })
+    })
+  }
+
+  await TaskModel.bulkWrite(ops)
+  return true
+}
+
 // Elimina la tarea con ese `_id`; devuelve false si el id no es válido o no existe.
 export async function deleteTaskById(id: string): Promise<boolean> {
   if (!OBJECT_ID.test(id)) return false
@@ -125,6 +163,31 @@ tasksRouter.delete('/:id', async (req, res) => {
     res.status(204).end()
   } catch (error) {
     sendError(res, error, 'eliminar la tarea')
+  }
+})
+
+// Reordena: coloca la tarea en `index` de la columna `status` y recalcula los órdenes afectados.
+// Responde 204 sin cuerpo, 400 si los datos no son válidos o 404 si la tarea no existe.
+tasksRouter.put('/:id/position', async (req, res) => {
+  const { status, index } = req.body ?? {}
+
+  if (!isTaskStatus(status)) {
+    res.status(400).json({ error: 'Datos inválidos', fields: ['status'] })
+    return
+  }
+  if (!Number.isInteger(index) || index < 0) {
+    res.status(400).json({ error: 'Datos inválidos', fields: ['index'] })
+    return
+  }
+
+  try {
+    if (!(await moveTaskById(req.params.id, status, index))) {
+      res.status(404).json({ error: 'No encontrada' })
+      return
+    }
+    res.status(204).end()
+  } catch (error) {
+    sendError(res, error, 'reordenar la tarea')
   }
 })
 
