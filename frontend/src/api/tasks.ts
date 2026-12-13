@@ -1,6 +1,8 @@
 import type { SessionStore } from '../stores/SessionStore'
-import type { NewTask, Task, TaskStatus } from '../stores/BoardStore'
+import type { NewTask, Task, TasksByStatus, TaskStatus } from '../stores/BoardStore'
 import { apiRequest } from './client'
+
+type Session = Pick<SessionStore, 'tokens' | 'refresh'>
 
 // Forma de la tarea tal como la devuelve el backend.
 interface TaskDto {
@@ -12,12 +14,7 @@ interface TaskDto {
   status: TaskStatus
 }
 
-// POST /api/tasks: el backend asigna el orden (al final de la columna) y devuelve la tarea creada.
-export async function createTask(
-  session: Pick<SessionStore, 'tokens' | 'refresh'>,
-  input: NewTask,
-): Promise<Task> {
-  const dto = (await apiRequest(session, '/api/tasks', { method: 'POST', body: input })) as TaskDto
+function toTask(dto: TaskDto): Task {
   return {
     id: dto.id,
     title: dto.title,
@@ -26,4 +23,19 @@ export async function createTask(
     dueDate: dto.dueDate ?? null,
     status: dto.status,
   }
+}
+
+// GET /api/tasks: todas las tareas agrupadas por columna y ya ordenadas por el backend.
+export async function fetchTasks(session: Session): Promise<TasksByStatus> {
+  const dto = (await apiRequest(session, '/api/tasks', { method: 'GET' })) as Record<TaskStatus, TaskDto[]>
+  return {
+    todo: dto.todo.map(toTask),
+    'in-progress': dto['in-progress'].map(toTask),
+    done: dto.done.map(toTask),
+  }
+}
+
+// POST /api/tasks: el backend asigna el orden (al final de la columna).
+export async function createTask(session: Session, input: NewTask): Promise<void> {
+  await apiRequest(session, '/api/tasks', { method: 'POST', body: input })
 }

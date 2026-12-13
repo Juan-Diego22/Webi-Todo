@@ -65,6 +65,9 @@ export const BoardColumn = observer(function BoardColumn({ column }: { column: B
 
       {/* Scroll propio de la columna */}
       <div className="accent-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
+        {!boardStore.loaded && tasks.length === 0 && !boardStore.loadError && (
+          <p className="px-1 py-2 text-sm text-navy-500">Cargando…</p>
+        )}
         {tasks.map((task) => (
           <TaskCard key={task.id} task={task} />
         ))}
