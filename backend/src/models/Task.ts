@@ -17,7 +17,7 @@ export interface Task {
 
 const taskSchema = new Schema<Task>(
   {
-    title: { type: String, required: true, trim: true },
+    title: { type: String, required: true, trim: true, maxlength: 120 },
     description: { type: String, default: '' },
     dueDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
     assignee: { type: String, default: '', trim: true },

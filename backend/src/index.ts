@@ -1,27 +1,29 @@
-import express from 'express'
-import { requireAuth, warmUpAuth } from './auth.js'
+import express, { type NextFunction, type Request, type Response } from 'express'
+import { warmUpAuth } from './auth.js'
 import { config } from './config.js'
-import { connectDb, disconnectDb, pingDb } from './db.js'
+import { connectDb, disconnectDb } from './db.js'
 import { TaskModel } from './models/Task.js'
+import { healthRouter } from './routes/health.js'
+import { tasksRouter } from './routes/tasks.js'
 
 const app = express()
 
+app.use(express.json())
+
 const api = express.Router()
-
-api.get('/health', async (_req, res) => {
-  const databaseUp = await pingDb()
-  res
-    .status(databaseUp ? 200 : 503)
-    .json({ status: databaseUp ? 'ok' : 'degraded', database: databaseUp ? 'up' : 'down' })
-})
-
-// TEMPORAL: sirve solo para probar la validación del access token; eliminar cuando los
-// endpoints del CRUD estén protegidos con requireAuth.
-api.get('/auth-check', requireAuth, (_req, res) => {
-  res.json({ authenticated: true })
-})
-
+api.use('/health', healthRouter)
+api.use('/tasks', tasksRouter)
 app.use('/api', api)
+
+// Manejo de errores: un JSON mal formado es un 400; cualquier otro fallo, un 500 genérico.
+app.use((error: { type?: string }, _req: Request, res: Response, _next: NextFunction) => {
+  if (error.type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'JSON inválido' })
+    return
+  }
+  console.error('[server] Error no controlado:', error)
+  res.status(500).json({ error: 'Error interno' })
+})
 
 async function main() {
   // Conectar primero y escuchar después: si MongoDB no responde, el proceso termina con error.

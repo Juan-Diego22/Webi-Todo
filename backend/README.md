@@ -13,7 +13,12 @@ Microservicio Express + TypeScript con MongoDB (Mongoose).
 
 Las rutas protegidas exigen un **access token** de Cognito en `Authorization: Bearer <token>` (middleware `requireAuth` en `src/auth.ts`). Variables necesarias: `COGNITO_USER_POOL_ID` y `COGNITO_CLIENT_ID` (públicas; ver `.env.example`). `/api/health` es público.
 
-`GET /api/auth-check` es un endpoint **temporal** para probar la validación: `200` con un access token válido, `401` en cualquier otro caso.
+## Rutas
+
+Cada recurso tiene su router en `src/routes/`, montado en `src/index.ts`:
+
+- `GET /api/health` — público; `200` si hay acceso a la base, `503` si no.
+- `POST /api/tasks` — protegido. Crea una tarea al final de su columna (`order` = máximo de la columna + 1; `0` si está vacía). Cuerpo: `title` y `status` (`todo`, `in-progress`, `done`) obligatorios; `description`, `assignee` y `dueDate` (`YYYY-MM-DD`) opcionales. Responde `201` con la tarea, `400` si los datos no son válidos, `401` sin token válido.
 
 ## Scripts
 

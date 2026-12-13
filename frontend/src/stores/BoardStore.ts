@@ -1,4 +1,6 @@
-import { makeAutoObservable } from 'mobx'
+import { makeAutoObservable, runInAction } from 'mobx'
+import { createTask } from '../api/tasks'
+import type { SessionStore } from './SessionStore'
 
 export type TaskStatus = 'todo' | 'in-progress' | 'done'
 
@@ -10,6 +12,16 @@ export interface Task {
   dueDate: string | null
   // Persona asignada como texto abierto (la solución aún no modela usuarios).
   assignee: string
+  status: TaskStatus
+}
+
+// Datos que captura el formulario de creación; el orden lo asigna el backend.
+export interface NewTask {
+  title: string
+  description?: string
+  assignee?: string
+  // YYYY-MM-DD
+  dueDate?: string
   status: TaskStatus
 }
 
@@ -123,8 +135,19 @@ const EXTRA_TODO_TASKS: Task[] = [
 export class BoardStore {
   tasks: Task[] = [...SEED_TASKS, ...EXTRA_TODO_TASKS]
 
-  constructor() {
-    makeAutoObservable(this)
+  private readonly session: SessionStore
+
+  constructor(session: SessionStore) {
+    this.session = session
+    makeAutoObservable<BoardStore, 'session'>(this, { session: false })
+  }
+
+  // Crea la tarea en el backend y, si sale bien, la agrega al final de su columna.
+  // Si el backend falla, el error se propaga y el tablero no cambia.
+  async createTask(input: NewTask): Promise<Task> {
+    const task = await createTask(this.session, input)
+    runInAction(() => this.tasks.push(task))
+    return task
   }
 
   // Tareas de una columna, en el orden en que están en la lista.

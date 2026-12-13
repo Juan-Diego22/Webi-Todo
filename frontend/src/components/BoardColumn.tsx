@@ -1,7 +1,10 @@
 import { observer } from 'mobx-react-lite'
-import type { BoardColumn as BoardColumnModel, TaskStatus } from '../stores/BoardStore'
+import { useCallback, useState } from 'react'
+import type { BoardColumn as BoardColumnModel, NewTask, TaskStatus } from '../stores/BoardStore'
 import { useStores } from '../stores/useStores'
 import { TaskCard } from './TaskCard'
+import { TaskFormModal } from './TaskFormModal'
+import { Toast } from './Toast'
 
 // Clases completas por estado (Tailwind necesita ver los nombres literales).
 export const STATUS_STYLES: Record<
@@ -21,30 +24,56 @@ export const BoardColumn = observer(function BoardColumn({ column }: { column: B
   const { boardStore } = useStores()
   const tasks = boardStore.tasksByStatus(column.status)
   const styles = STATUS_STYLES[column.status]
+  const [creating, setCreating] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const clearNotice = useCallback(() => setNotice(null), [])
+
+  async function handleCreate(task: NewTask) {
+    await boardStore.createTask(task)
+    setCreating(false)
+    setNotice('Tarea creada')
+  }
 
   return (
-    <section className="flex min-h-0 flex-col rounded-card border border-navy-700 bg-navy-950">
+    <section
+      className={`flex min-h-0 flex-col rounded-card border border-navy-700 bg-navy-950 ${styles.border}`}
+    >
       <header className="flex items-center justify-between px-4 py-3.5">
         <div className="flex items-center gap-2.5">
           <span aria-hidden="true" className={`size-2.5 rounded-full ${styles.dot}`} />
           <h2 className="text-sm font-semibold tracking-wide text-white">{column.title}</h2>
         </div>
-        <span
-          aria-label={`${tasks.length} tarjetas`}
-          className={`min-w-7 rounded-full px-2 py-0.5 text-center text-xs font-semibold ${styles.badge}`}
-        >
-          {tasks.length}
-        </span>
+        <div className="flex items-center gap-2">
+          <span
+            aria-label={`${tasks.length} tarjetas`}
+            className={`min-w-7 rounded-full px-2 py-0.5 text-center text-xs font-semibold ${styles.badge}`}
+          >
+            {tasks.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            aria-label={`Crear tarea en ${column.title}`}
+            className="flex size-7 items-center justify-center rounded-full border border-navy-700 text-slate-300 transition-colors hover:border-(--accent) hover:text-(--accent) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4" fill="currentColor">
+              <path d="M10 3a1 1 0 0 1 1 1v5h5a1 1 0 1 1 0 2h-5v5a1 1 0 1 1-2 0v-5H4a1 1 0 1 1 0-2h5V4a1 1 0 0 1 1-1Z" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       {/* Scroll propio de la columna */}
-      <div
-        className={`accent-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3 ${styles.border}`}
-      >
+      <div className="accent-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
         {tasks.map((task) => (
           <TaskCard key={task.id} task={task} />
         ))}
       </div>
+
+      {creating && (
+        <TaskFormModal column={column} onSubmit={handleCreate} onClose={() => setCreating(false)} />
+      )}
+      {notice && <Toast message={notice} onDone={clearNotice} />}
     </section>
   )
 })
