@@ -1,6 +1,7 @@
 import { DragDropContext, type DropResult } from '@hello-pangea/dnd'
 import { observer } from 'mobx-react-lite'
 import { useCallback, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { BOARD_COLUMNS, type TaskStatus } from '../stores/BoardStore'
 import { useStores } from '../stores/useStores'
 import { BoardColumn } from './BoardColumn'
@@ -22,9 +23,13 @@ export const Board = observer(function Board() {
   function handleDragEnd({ draggableId, source, destination }: DropResult) {
     if (!destination) return
     if (destination.droppableId === source.droppableId && destination.index === source.index) return
-    boardStore
-      .moveTask(draggableId, destination.droppableId as TaskStatus, destination.index)
-      .catch(() => setMoveError('No se pudo mover la tarea.'))
+    // flushSync: la tarjeta debe estar ya en su sitio cuando la librería termina la animación de
+    // soltado; si React difiere el pintado, se ve volver al origen y luego saltar al destino.
+    let moving: Promise<void> | undefined
+    flushSync(() => {
+      moving = boardStore.moveTask(draggableId, destination.droppableId as TaskStatus, destination.index)
+    })
+    moving?.catch(() => setMoveError('No se pudo mover la tarea.'))
   }
 
   return (

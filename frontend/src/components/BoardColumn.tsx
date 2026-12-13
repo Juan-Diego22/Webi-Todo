@@ -84,7 +84,7 @@ export const BoardColumn = observer(function BoardColumn({ column }: { column: B
           <div
             ref={provided.innerRef}
             {...provided.droppableProps}
-            className={`accent-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto rounded-b-card px-3 pb-3 transition-colors ${
+            className={`accent-scroll flex min-h-0 flex-1 flex-col overflow-y-auto rounded-b-card px-3 pt-1 transition-colors ${
               snapshot.isDraggingOver ? 'bg-(--accent)/10' : ''
             }`}
           >
@@ -92,7 +92,13 @@ export const BoardColumn = observer(function BoardColumn({ column }: { column: B
               <p className="px-1 py-2 text-sm text-navy-500">Cargando…</p>
             )}
             {tasks.map((task, index) => (
-              <TaskCard key={task.id} task={task} index={index} onEdit={setEditing} />
+              <TaskCard
+                key={task.id}
+                task={task}
+                index={index}
+                updating={boardStore.isUpdating(task.id)}
+                onEdit={setEditing}
+              />
             ))}
             {provided.placeholder}
           </div>

@@ -51,13 +51,24 @@ export class BoardStore {
   // Mensaje de la última carga fallida; null si la última carga salió bien.
   loadError: string | null = null
 
+  // Tareas cuyo movimiento aún no confirma el backend (id → movimientos pendientes de esa tarea).
+  updating = new Map<string, number>()
+
   private readonly session: SessionStore
   // Identifica la última carga pedida: una respuesta antigua no pisa a una más reciente.
   private latestLoad = 0
+  // Cola que mantiene en orden las peticiones de movimiento, y cuántas hay sin terminar.
+  private moveQueue: Promise<unknown> = Promise.resolve()
+  private movesInFlight = 0
 
   constructor(session: SessionStore) {
     this.session = session
-    makeAutoObservable<BoardStore, 'session' | 'latestLoad'>(this, { session: false, latestLoad: false })
+    makeAutoObservable<BoardStore, 'session' | 'latestLoad' | 'moveQueue' | 'movesInFlight'>(this, {
+      session: false,
+      latestLoad: false,
+      moveQueue: false,
+      movesInFlight: false,
+    })
   }
 
   // Tareas de una columna, en el orden que entrega el backend.
@@ -99,9 +110,20 @@ export class BoardStore {
     await this.loadTasks()
   }
 
-  // Mueve la tarea a la posición `index` de la columna `status`. El tablero se actualiza de
-  // inmediato (para que la tarjeta no "salte" al soltarla) y luego se persiste; si falla,
-  // se recarga desde el backend para volver al estado real y el error se propaga.
+  // true mientras el movimiento de esa tarea aún se está guardando en el backend.
+  isUpdating(id: string): boolean {
+    return this.updating.has(id)
+  }
+
+  // Mueve la tarea a la posición `index` de la columna `status`.
+  // - La parte síncrona (antes del primer `await`) reubica la tarjeta en el estado local al instante,
+  //   para que al soltarla no vuelva al origen mientras el backend responde. Quien la llame desde el
+  //   arrastre debe invocarla dentro de `flushSync` para que ese cambio se pinte antes de que la
+  //   librería termine su animación de soltado.
+  // - Después se persiste. Las peticiones salen en fila, una tras otra, para que el backend aplique
+  //   los movimientos en el mismo orden en que el usuario los hizo.
+  // - Cuando ya no queda ninguno pendiente se recarga el tablero: reconcilia con lo guardado y, si
+  //   alguna petición falló, devuelve las tarjetas a su posición real. El error se propaga.
   async moveTask(id: string, status: TaskStatus, index: number): Promise<void> {
     const source = (Object.keys(this.columns) as TaskStatus[]).find((s) =>
       this.columns[s].some((t) => t.id === id),
@@ -109,19 +131,34 @@ export class BoardStore {
     if (!source) return
     const task = this.columns[source].find((t) => t.id === id)!
 
-    runInAction(() => {
-      this.columns[source] = this.columns[source].filter((t) => t.id !== id)
-      const target = [...this.columns[status]]
-      target.splice(Math.min(Math.max(index, 0), target.length), 0, { ...task, status })
-      this.columns[status] = target
-    })
+    this.columns[source] = this.columns[source].filter((t) => t.id !== id)
+    const target = [...this.columns[status]]
+    target.splice(Math.min(Math.max(index, 0), target.length), 0, { ...task, status })
+    this.columns[status] = target
 
+    // Una carga anterior aún en vuelo traería el estado previo al movimiento: se descarta.
+    this.latestLoad++
+    this.updating.set(id, (this.updating.get(id) ?? 0) + 1)
+    this.movesInFlight++
+
+    const request = this.moveQueue.then(() => moveTask(this.session, id, status, index))
+    this.moveQueue = request.catch(() => undefined)
+
+    let failure: unknown
     try {
-      await moveTask(this.session, id, status, index)
+      await request
     } catch (error) {
-      await this.loadTasks()
-      throw error
+      failure = error ?? new Error('No se pudo mover la tarea')
     }
+
+    runInAction(() => {
+      const left = (this.updating.get(id) ?? 1) - 1
+      if (left > 0) this.updating.set(id, left)
+      else this.updating.delete(id)
+      this.movesInFlight--
+    })
+    if (this.movesInFlight === 0) await this.loadTasks()
+    if (failure) throw failure
   }
 
   // Edita la tarea con ese `id` (el `_id` de Mongo) y recarga el tablero: si cambió de estado,
