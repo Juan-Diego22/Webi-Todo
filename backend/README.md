@@ -19,6 +19,7 @@ Cada recurso tiene su router en `src/routes/`, montado en `src/index.ts`:
 
 - `GET /api/health` — público; `200` si hay acceso a la base, `503` si no.
 - `GET /api/tasks` — protegido. Devuelve todas las tareas agrupadas por columna y ordenadas por `order`: `{ "todo": [...], "in-progress": [...], "done": [...] }` (las tres claves siempre están, aunque vacías).
+- `PUT /api/tasks/:id` — protegido. Edita la tarea con ese `_id` de Mongo; `:id` es el `id` que devuelve la API. Mismo cuerpo que el `POST` (`title` y `status` obligatorios; los opcionales que no se envíen quedan vacíos). Si cambia `status`, la tarea pasa al final de la nueva columna. Responde `200` con la tarea, `400` si los datos no son válidos, `404` si no existe.
 - `POST /api/tasks` — protegido. Crea una tarea al final de su columna (`order` = máximo de la columna + 1; `0` si está vacía). Cuerpo: `title` y `status` (`todo`, `in-progress`, `done`) obligatorios; `description`, `assignee` y `dueDate` (`YYYY-MM-DD`) opcionales. Responde `201` con la tarea, `400` si los datos no son válidos, `401` sin token válido.
 
 ## Scripts

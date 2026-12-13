@@ -1,5 +1,5 @@
 import type { SessionStore } from '../stores/SessionStore'
-import type { NewTask, Task, TasksByStatus, TaskStatus } from '../stores/BoardStore'
+import type { Task, TaskInput, TasksByStatus, TaskStatus } from '../stores/BoardStore'
 import { apiRequest } from './client'
 
 type Session = Pick<SessionStore, 'tokens' | 'refresh'>
@@ -36,6 +36,12 @@ export async function fetchTasks(session: Session): Promise<TasksByStatus> {
 }
 
 // POST /api/tasks: el backend asigna el orden (al final de la columna).
-export async function createTask(session: Session, input: NewTask): Promise<void> {
+export async function createTask(session: Session, input: TaskInput): Promise<void> {
   await apiRequest(session, '/api/tasks', { method: 'POST', body: input })
+}
+
+// PUT /api/tasks/:id: reemplaza los campos editables de la tarea. Si cambia el estado,
+// el backend la pasa al final de la nueva columna.
+export async function updateTask(session: Session, id: string, input: TaskInput): Promise<void> {
+  await apiRequest(session, `/api/tasks/${encodeURIComponent(id)}`, { method: 'PUT', body: input })
 }

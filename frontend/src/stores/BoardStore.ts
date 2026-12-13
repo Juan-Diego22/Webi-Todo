@@ -1,5 +1,5 @@
 import { makeAutoObservable, runInAction } from 'mobx'
-import { createTask, fetchTasks } from '../api/tasks'
+import { createTask, fetchTasks, updateTask } from '../api/tasks'
 import type { SessionStore } from './SessionStore'
 
 export type TaskStatus = 'todo' | 'in-progress' | 'done'
@@ -15,8 +15,8 @@ export interface Task {
   status: TaskStatus
 }
 
-// Datos que captura el formulario de creación; el orden lo asigna el backend.
-export interface NewTask {
+// Datos que captura el formulario de crear o editar; el orden lo asigna el backend.
+export interface TaskInput {
   title: string
   description?: string
   assignee?: string
@@ -87,8 +87,15 @@ export class BoardStore {
 
   // Crea la tarea en el backend y recarga el tablero para reflejar el estado real.
   // Si la creación falla, el error se propaga y el tablero no cambia.
-  async createTask(input: NewTask): Promise<void> {
+  async createTask(input: TaskInput): Promise<void> {
     await createTask(this.session, input)
+    await this.loadTasks()
+  }
+
+  // Edita la tarea con ese `id` (el `_id` de Mongo) y recarga el tablero: si cambió de estado,
+  // aparece en su nueva columna. Si la edición falla, el error se propaga y el tablero no cambia.
+  async updateTask(id: string, input: TaskInput): Promise<void> {
+    await updateTask(this.session, id, input)
     await this.loadTasks()
   }
 }

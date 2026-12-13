@@ -1,6 +1,6 @@
 import { observer } from 'mobx-react-lite'
 import { useCallback, useState } from 'react'
-import type { BoardColumn as BoardColumnModel, NewTask, TaskStatus } from '../stores/BoardStore'
+import type { BoardColumn as BoardColumnModel, Task, TaskInput, TaskStatus } from '../stores/BoardStore'
 import { useStores } from '../stores/useStores'
 import { TaskCard } from './TaskCard'
 import { TaskFormModal } from './TaskFormModal'
@@ -25,13 +25,21 @@ export const BoardColumn = observer(function BoardColumn({ column }: { column: B
   const tasks = boardStore.tasksByStatus(column.status)
   const styles = STATUS_STYLES[column.status]
   const [creating, setCreating] = useState(false)
+  // Tarea que se está editando desde esta columna; null si no hay edición abierta.
+  const [editing, setEditing] = useState<Task | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const clearNotice = useCallback(() => setNotice(null), [])
 
-  async function handleCreate(task: NewTask) {
-    await boardStore.createTask(task)
+  async function handleCreate(input: TaskInput) {
+    await boardStore.createTask(input)
     setCreating(false)
     setNotice('Tarea creada')
+  }
+
+  async function handleUpdate(task: Task, input: TaskInput) {
+    await boardStore.updateTask(task.id, input)
+    setEditing(null)
+    setNotice('Tarea actualizada')
   }
 
   return (
@@ -69,12 +77,21 @@ export const BoardColumn = observer(function BoardColumn({ column }: { column: B
           <p className="px-1 py-2 text-sm text-navy-500">Cargando…</p>
         )}
         {tasks.map((task) => (
-          <TaskCard key={task.id} task={task} />
+          <TaskCard key={task.id} task={task} onEdit={setEditing} />
         ))}
       </div>
 
       {creating && (
         <TaskFormModal column={column} onSubmit={handleCreate} onClose={() => setCreating(false)} />
+      )}
+      {editing && (
+        <TaskFormModal
+          key={editing.id}
+          column={column}
+          task={editing}
+          onSubmit={(input) => handleUpdate(editing, input)}
+          onClose={() => setEditing(null)}
+        />
       )}
       {notice && <Toast message={notice} onDone={clearNotice} />}
     </section>
