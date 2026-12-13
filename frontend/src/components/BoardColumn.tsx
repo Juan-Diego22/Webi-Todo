@@ -36,6 +36,12 @@ export const BoardColumn = observer(function BoardColumn({ column }: { column: B
     setNotice('Tarea creada')
   }
 
+  async function handleDelete(task: Task) {
+    await boardStore.deleteTask(task.id)
+    setEditing(null)
+    setNotice('Tarea eliminada')
+  }
+
   async function handleUpdate(task: Task, input: TaskInput) {
     await boardStore.updateTask(task.id, input)
     setEditing(null)
@@ -90,6 +96,7 @@ export const BoardColumn = observer(function BoardColumn({ column }: { column: B
           column={column}
           task={editing}
           onSubmit={(input) => handleUpdate(editing, input)}
+          onDelete={() => handleDelete(editing)}
           onClose={() => setEditing(null)}
         />
       )}

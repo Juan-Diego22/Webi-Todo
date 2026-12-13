@@ -47,6 +47,13 @@ export async function updateTaskById(id: string, fields: EditableFields) {
   return task.save()
 }
 
+// Elimina la tarea con ese `_id`; devuelve false si el id no es válido o no existe.
+export async function deleteTaskById(id: string): Promise<boolean> {
+  if (!OBJECT_ID.test(id)) return false
+  const result = await TaskModel.deleteOne({ _id: id })
+  return result.deletedCount === 1
+}
+
 // Responde 400 si los datos no pasan el esquema y 500 genérico para cualquier otro fallo.
 function sendError(res: Response, error: unknown, action: string) {
   if (error instanceof MongooseError.ValidationError) {
@@ -104,6 +111,20 @@ tasksRouter.post('/', async (req, res) => {
     res.status(201).json(task)
   } catch (error) {
     sendError(res, error, 'crear la tarea')
+  }
+})
+
+// Elimina una tarea. Responde 204 sin cuerpo, o 404 si no existe.
+tasksRouter.delete('/:id', async (req, res) => {
+  try {
+    const deleted = await deleteTaskById(req.params.id)
+    if (!deleted) {
+      res.status(404).json({ error: 'No encontrada' })
+      return
+    }
+    res.status(204).end()
+  } catch (error) {
+    sendError(res, error, 'eliminar la tarea')
   }
 })
 

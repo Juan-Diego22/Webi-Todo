@@ -1,5 +1,5 @@
 import { makeAutoObservable, runInAction } from 'mobx'
-import { createTask, fetchTasks, updateTask } from '../api/tasks'
+import { createTask, deleteTask, fetchTasks, updateTask } from '../api/tasks'
 import type { SessionStore } from './SessionStore'
 
 export type TaskStatus = 'todo' | 'in-progress' | 'done'
@@ -89,6 +89,13 @@ export class BoardStore {
   // Si la creación falla, el error se propaga y el tablero no cambia.
   async createTask(input: TaskInput): Promise<void> {
     await createTask(this.session, input)
+    await this.loadTasks()
+  }
+
+  // Elimina la tarea con ese `id` y recarga el tablero.
+  // Si la eliminación falla, el error se propaga y el tablero no cambia.
+  async deleteTask(id: string): Promise<void> {
+    await deleteTask(this.session, id)
     await this.loadTasks()
   }
 

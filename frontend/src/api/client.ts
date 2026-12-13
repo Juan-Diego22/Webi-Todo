@@ -33,5 +33,6 @@ export async function apiRequest(
     response = await send()
   }
   if (!response.ok) throw new ApiError(response.status)
-  return response.json()
+  // 204: respuesta sin cuerpo (por ejemplo, al eliminar).
+  return response.status === 204 ? undefined : response.json()
 }

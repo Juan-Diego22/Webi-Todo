@@ -40,6 +40,11 @@ export async function createTask(session: Session, input: TaskInput): Promise<vo
   await apiRequest(session, '/api/tasks', { method: 'POST', body: input })
 }
 
+// DELETE /api/tasks/:id: elimina la tarea.
+export async function deleteTask(session: Session, id: string): Promise<void> {
+  await apiRequest(session, `/api/tasks/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
 // PUT /api/tasks/:id: reemplaza los campos editables de la tarea. Si cambia el estado,
 // el backend la pasa al final de la nueva columna.
 export async function updateTask(session: Session, id: string, input: TaskInput): Promise<void> {
